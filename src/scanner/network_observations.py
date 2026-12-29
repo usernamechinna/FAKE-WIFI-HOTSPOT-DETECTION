@@ -28,6 +28,11 @@ def parse_windows_listing(output):
             records.append(access_point)
         elif access_point is not None and field == "signal":
             access_point["signal_percent"] = value.rstrip("%").strip()
+        elif access_point is not None and field == "frequency":
+            match = re.fullmatch(r"([0-9]+(?:[.][0-9]+)?)\s*(MHz|GHz)", value, re.I)
+            if match:
+                scale = 1000 if match[2].lower() == "ghz" else 1
+                access_point["frequency_mhz"] = float(match[1]) * scale
         elif access_point is not None and field in {"channel", "band"}:
             access_point[field] = value
     return [normalize(record) for record in records]

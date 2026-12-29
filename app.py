@@ -11,7 +11,9 @@ import joblib
 import networkx as nx
 import pandas as pd
 import plotly.graph_objects as go
-import plotly.express as px
+from src.monitor import monitor
+from src.ml.review import evaluation_view, reviewer_demo
+from src.quality import profile, reject_demo
 import streamlit as st
 from dotenv import load_dotenv
 from neo4j.exceptions import Neo4jError, ServiceUnavailable
@@ -19,7 +21,7 @@ from neo4j.exceptions import Neo4jError, ServiceUnavailable
 from src.cybersecurity.detection import classify
 from src.graph.graph_analysis import trusted_graph
 from src.graph.neo4j_database import configured, sync
-from src.ml.models import evaluate, train
+from src.ml.models import check_holdout, evaluate, sample_ids, train
 from src.preprocessing import normalize, utc_now
 from src.scanner.lab_data_import import read_observations
 from src.scanner.network_observations import scan_windows
@@ -58,8 +60,10 @@ def save_models(bundle):
 
 def process(storage, observations, source, records, models):
     results = classify(observations, records, models)
+    evaluated_at = utc_now()
     if source != "Synthetic demo":
-        storage.log(utc_now(), source, results)
+        storage.log(evaluated_at, source, results)
+    st.session_state["analysis_time"] = evaluated_at[:19]
     st.session_state["batch"] = (source, results)
 
 
@@ -92,7 +96,7 @@ page = st.sidebar.radio("Navigation", [
     "Dashboard", "Live Scan", "Threat Detection", "Trusted Networks",
     "Knowledge Graph", "ML Analytics", "Hardware Settings",
 ])
-st.title(page)
+st.title(":material/wifi: WiFi monitor" if page == "Dashboard" else page)
 storage = Storage()
 trust_available = True
 try:
@@ -114,21 +118,7 @@ except Exception as error:
 source, results = st.session_state.get("batch", ("No scan selected", []))
 
 if page == "Dashboard":
-    st.caption(source)
-    counts = st.columns(4)
-    counts[0].metric("Networks observed", len(results))
-    for column, risk in zip(counts[1:], ("Trusted", "Unverified", "High risk")):
-        column.metric(risk, sum(row["risk"] == risk for row in results))
-    if results:
-        classification = pd.Series([row["risk"] for row in results]).value_counts()
-        figure = px.bar(x=classification.index, y=classification.values, color=classification.index,
-                        labels={"x": "Classification", "y": "Observations", "color": "Classification"},
-                        color_discrete_map={"Trusted": "#157d65", "Unverified": "#5776ab", "High risk": "#b8403e"})
-        figure.update_layout(showlegend=False)
-        st.plotly_chart(figure, width="stretch")
-        show_results(results)
-    else:
-        st.info("Open Live Scan to collect or import observations.")
+    monitor(storage, source, results)
 
 elif page == "Live Scan":
     source_mode = st.radio("Input mode", ["Windows adapter", "Approved dataset", "Approved lab export", "Synthetic demo"],
@@ -145,6 +135,8 @@ elif page == "Live Scan":
             else:
                 content = upload.getvalue() if upload else (ROOT / "datasets" / "demo.csv").read_bytes()
                 observations, _ = read_observations(content)
+                if upload is not None:
+                    reject_demo(observations)
             active_models = bundle.get("models", {}) if source_mode != "Synthetic demo" else {}
             active_records = records
             if source_mode == "Synthetic demo":
@@ -157,11 +149,14 @@ elif page == "Live Scan":
         except (*DATA_ERRORS, subprocess.SubprocessError) as error:
             st.error(str(error))
     if "batch" in st.session_state:
-        st.caption(source)
+        st.caption(f"Session snapshot | {source} | analyzed {st.session_state['analysis_time']} UTC")
         show_results(results)
 
 elif page == "Threat Detection":
-    st.caption(source)
+    if "batch" in st.session_state:
+        st.caption(f"Session snapshot | {source} | analyzed {st.session_state['analysis_time']} UTC")
+    else:
+        st.caption("No session batch selected. Saved batches appear below.")
     alerts = [row for row in results if row["risk"] != "Trusted"]
     if alerts:
         show_results(alerts)
@@ -206,15 +201,28 @@ elif page == "Knowledge Graph":
 
 elif page == "ML Analytics":
     st.caption("Train on legitimate observations and evaluate with a separate labeled dataset.")
+    reviewer_demo()
+    st.subheader("Saved Windows data quality")
+    windows_rows = [row for _, origin, batch in storage.history() if origin == "Windows adapter" for row in batch]
+    if windows_rows:
+        st.json(profile(windows_rows))
+        st.caption("Latest 50 saved batches, Windows only. Repeated listings may be cached. Risk flags are not labels.")
+    else:
+        st.caption("No Windows observations in recent history.")
     st.write("Saved model pair available" if bundle else "No trained models saved")
     training = st.file_uploader("Legitimate training CSV", type="csv", key="training")
     if st.button("Train and save models", disabled=training is None):
         try:
             training_content = training.getvalue()
             observations, labels = read_observations(training_content)
+            reject_demo(observations)
             if not labels or any(labels):
                 raise ValueError("Training CSV must label every observation legitimate")
-            save_models({"models": train(observations), "training_digest": hashlib.sha256(training_content).hexdigest()})
+            save_models({
+                "models": train(observations),
+                "training_digest": hashlib.sha256(training_content).hexdigest(),
+                "training_ids": sample_ids(observations),
+            })
             st.session_state.pop("metrics", None)
             st.rerun()
         except DATA_ERRORS as error:
@@ -227,14 +235,20 @@ elif page == "ML Analytics":
             if hashlib.sha256(testing_content).hexdigest() == bundle["training_digest"]:
                 raise ValueError("Use a separate held-out file for evaluation")
             observations, labels = read_observations(testing_content)
+            reject_demo(observations)
+            check_holdout(bundle, observations)
+            st.session_state["evaluated_file"] = hashlib.sha256(testing_content).hexdigest()
             st.session_state["metrics"] = evaluate(bundle["models"], observations, labels)
         except DATA_ERRORS as error:
             st.error(str(error))
+    if testing is None or st.session_state.get("evaluated_file") != hashlib.sha256(testing.getvalue()).hexdigest():
+        st.session_state.pop("metrics", None)
     if "metrics" in st.session_state:
-        st.dataframe(st.session_state["metrics"], width="stretch", hide_index=True)
+        evaluation_view(st.session_state["metrics"])
 
 elif page == "Hardware Settings":
     st.subheader("Windows adapter")
     st.write("Available for read-only discovery on supported Windows systems; try a scan in Live Scan.")
     st.subheader("Wi-Fi Pineapple")
     st.write("Hardware validation pending. Import professor-approved CSV observations using Approved lab export.")
+

@@ -2,28 +2,46 @@
 
 Use this file to resume the project on another Windows laptop. [README.md](README.md) describes the architecture, CSV format, and detection rules.
 
-## 1. Get the source onto the new laptop
+## 1. Start the seven-page desktop app
 
-- Clone [FAKE-WIFI-HOTSPOT-DETECTION on GitHub](https://github.com/usernamechinna/FAKE-WIFI-HOTSPOT-DETECTION) on the new laptop. Use the branch that contains the work you want to continue. Commit and push any later local changes before switching devices.
-- For a direct transfer, copy the project source, including `app.py`, `src/`, `datasets/demo.csv`, `tests/`, `requirements.txt`, `compose.yaml`, `.streamlit/`, `.vscode/`, `.gitignore`, `README.md`, `HANDOFF.md`, and the earlier prototype's source in `frontend/`. Skip virtual environments, Python caches, `frontend/node_modules/`, and `frontend/dist/`. The app dependencies are installed again on the new machine.
+Use PowerShell at the checkout root with the existing Python 3.11 environment.
 
-## 2. Install and run
+~~~powershell
+.\.venv311\Scripts\python.exe desktop.py
+~~~
 
-Install Python 3.11. VS Code is optional for running the app. Its recommended extensions are Python (`ms-python.python`), Pylance (`ms-python.vscode-pylance`), and Rainbow CSV (`mechatroner.rainbow-csv`). Docker Desktop is needed for the provided Neo4j Compose setup. Node.js is only needed if you work on the earlier React prototype.
+1. In **Live Scan**, select **Synthetic demo** for an offline walkthrough. Verify the synthetic banner, four rows, flags and **Snapshot graph**. Demo mode skips history and real trusted records.
+2. Select **Read Windows AP listing** for one read-only snapshot. Check the source and UTC time before interpreting the dashboard. Windows location permission and English adapter output may be required. The listing shows access points. No client discovery runs.
+3. In **Threat Detection**, select a saved batch and toggle **Review only** to see all rows. In **Trusted Networks**, enter only independently verified details. Confirming a BSSID already on file replaces that local record. Reopen **Knowledge Graph** to see the verified NetworkX edges. Earlier batches preserve their original assessments.
+4. In **ML Analytics**, open the synthetic graphs for the demonstration. When approved data exists, train both models on 10 to 5,000 rows labeled legitimate. Evaluate a separate file labeled legitimate and suspicious. Close the app to discard desktop models. Both models apply to subsequent Windows and CSV batches in that session. The web app uses separate persisted models.
+5. **Hardware Settings** explains the deferred lab workflow. The approved lab export option reads CSV only.
 
-Open PowerShell at the project root and run:
+For the chart-only window, run the following commands separately. The second example requires your own approved files.
 
-```powershell
-py -3.11 -m venv .venv311
-.\.venv311\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv311\Scripts\python.exe -m pip check
+~~~powershell
+.\.venv311\Scripts\python.exe reviewer.py
+.\.venv311\Scripts\python.exe reviewer.py --train training.csv --test heldout.csv
+~~~
+
+## 2. Reproduce the checks
+
+The desktop uses Tkinter, NetworkX and scikit-learn with its runtime dependencies. Use the existing interpreter. The original requirements file includes the older web stack. Avoid installing that stack for desktop use.
+
+~~~powershell
+.\.venv311\Scripts\python.exe -m unittest discover -s tests -p test_desktop.py -v
+~~~
+
+For the complete regression suite in the existing mixed environment, including compatibility tests of the preserved Streamlit app, run the following.
+
+~~~powershell
 .\.venv311\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv311\Scripts\python.exe -m streamlit run app.py
-```
+~~~
 
-Open [http://127.0.0.1:8501](http://127.0.0.1:8501). Under **Live Scan**, select **Synthetic demo**, then **Analyze observations**. Expect four rows, with two Trusted, one High risk, and one Unverified. Then try **Windows adapter** to check live discovery on the new machine. An enabled adapter, Windows location permission where required, and English Windows scan output are needed for this implementation.
+All 13 tests passed without skips. Eleven desktop, reviewer and core checks also passed three times with web and dataframe imports blocked. Both reviewer launch modes rendered. A real read-only Windows listing reached the dashboard using a temporary database. The last check returned three observations. The saved Windows history still contained three rows with one distinct BSSID and one feature pattern. Test fixtures demonstrate software behavior. They cannot establish accuracy.
 
-For Neo4j, start Docker Desktop, create a new local `.env` using the values shown in the [README](README.md#local-storage-and-neo4j), and choose a new private password. Run `docker compose up -d` and restart Streamlit so it reads the new configuration. After adding a verified trusted record, use **Knowledge Graph → Sync verified relationships to Neo4j**. The NetworkX graph works with the local SQLite records before Neo4j is configured.
+The local NetworkX view is ready. The Neo4j driver imported, but the connection settings were absent. The existing web sync replaces the app graph, so leave it untouched until a dedicated database and an authorized sync are available. The separate React prototype and Docker tooling are outside the desktop path.
+
+For a source transfer include desktop.py, reviewer.py, src, tests, datasets/demo.csv, PRD.md, README.md and HANDOFF.md. Preserve the existing web sources separately. Confirm Python includes Tk and the required libraries on the destination. See [PRD.md](PRD.md) for the data contract, component inventory, verification evidence and limitations.
 
 ## 3. Bring local data only if you need it
 
@@ -32,9 +50,17 @@ Close the app before copying the SQLite files. Keep credentials, scan history, m
 | Files | What to do |
 | --- | --- |
 | `data/guardian.sqlite3` and `data/trusted.key`, if present | Copy them together to preserve scan history and trusted records. The key is needed to verify existing trusted records. For a fresh start, let the app create its local database. |
-| `models/guardian.joblib`, if trained | Copy only a model artifact produced by your own training environment. Recreate the environment with compatible package versions, or retrain from your approved training dataset. |
+| `models/guardian.joblib`, if trained | Web only. Copy only a model artifact produced by your own training environment. Recreate the environment with compatible package versions, or retrain from your approved training dataset. |
 | Approved training, evaluation, or lab CSVs | Transfer only the datasets you are authorized to carry over. Keep the training and evaluation sets separate. |
-| `.env` and Neo4j data volume | Create fresh credentials on the new laptop. Rebuild the Neo4j snapshot by syncing the verified SQLite records. |
+| `.env` and Neo4j data volume | Keep credentials private. Confirm the dedicated graph and obtain approval before any replacement. |
+
+## Software milestone
+
+- [x] Desktop entry with seven navigable pages, on-demand Windows listing, temporary demo, local history and trusted record checks.
+- [x] NetworkX snapshot and trusted-record views plus both session models and Tk charts.
+- [x] Windows smoke check with isolated storage, graph and model fixture tests, and existing web regression checks.
+- [ ] Verify actual Neo4j connectivity and replacement semantics in an authorized test database. Desktop sync remains disabled.
+- [ ] Review label provenance and collection independence. Define retention and recovery for local data before transferring records.
 
 ## Remaining work
 

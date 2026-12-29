@@ -17,6 +17,8 @@ class Observation:
     band: str
     timestamp: str
     vendor: str
+    frequency_mhz: float | None = None
+    timestamp_supplied: bool = True
 
 
 def utc_now():
@@ -62,5 +64,7 @@ def normalize(record):
         channel=int(channel) if channel is not None else None,
         band=str(record.get("band") or "").strip(),
         timestamp=observed_at.astimezone(timezone.utc).isoformat(),
+        frequency_mhz=number(record, "frequency_mhz", 1, 100000),
+        timestamp_supplied=bool(str(record.get("timestamp") or "").strip()),
         vendor=str(record.get("vendor") or "").strip(),
     )

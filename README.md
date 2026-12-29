@@ -1,6 +1,21 @@
 # WiFi Guardian
 
+## Desktop quick start
+
+Run the seven-page Tkinter application with the existing environment.
+
+~~~powershell
+.\.venv311\Scripts\python.exe desktop.py
+~~~
+
+Choose **Live Scan > Synthetic demo** for a walkthrough, or **Read Windows AP listing** for a manual snapshot. Open **ML Analytics** for the model workflow. The desktop uses in-memory models and NetworkX. The preserved web app has separate persistence and Neo4j controls. See [the handoff](HANDOFF.md) for the tested workflow.
+
+## Existing web application
+
+
 WiFi Guardian reviews Wi-Fi observations from the Windows adapter, approved CSV datasets, and supervised laboratory exports. The local Streamlit app includes Dashboard, Live Scan, Threat Detection, Trusted Networks, Knowledge Graph, ML Analytics, and Hardware Settings.
+
+[Requirements, verification and next steps](PRD.md)
 
 ## What we built
 
@@ -13,11 +28,11 @@ WiFi Guardian reviews Wi-Fi observations from the Windows adapter, approved CSV 
 | Machine learning | Train, save, and evaluate Isolation Forest and One-Class SVM through ML Analytics |
 | Interface | Seven Streamlit pages, with the earlier React prototype under `frontend/` |
 
-Verified on the development laptop with Python 3.11. All six automated tests passed, the Windows adapter returned a real scan, the Streamlit health endpoint responded, and a synthetic trusted relationship was successfully synced to Neo4j.
+Current verification is recorded in [the PRD](PRD.md). Earlier development-machine results are historical.
 
 **Continuing on another laptop?** [Open the project handoff](HANDOFF.md) for the transfer checklist, setup commands, verification steps, and remaining work.
 
-## Run locally
+## Run the existing web application
 
 From the repository root in PowerShell:
 
@@ -31,7 +46,7 @@ Open http://127.0.0.1:8501. Start with **Live Scan > Synthetic demo** to try the
 
 ## Data and models
 
-Use UTF-8 CSV with `ssid` and `bssid` headers. Optional columns are `security`, `rssi` (dBm), `signal_percent`, `channel`, `band`, `timestamp` (ISO 8601 with time zone), `vendor`, and `label`. See `datasets/demo.csv` for the format. Convert approved Pineapple exports into those columns before import. Leave unavailable fields blank.
+Use UTF-8 CSV with `ssid` and `bssid` headers. Optional columns are `security`, `rssi` (dBm), `signal_percent`, `channel`, `band`, `frequency_mhz`, `timestamp` (ISO 8601 with time zone), `vendor`, and `label`. See `datasets/demo.csv` for the format. Convert approved Pineapple exports into those columns before import. Leave unavailable fields blank.
 
 In **ML Analytics**, train with 10 to 5,000 observations labeled `legitimate`. Evaluate on a separately collected file with both `legitimate` and `suspicious` labels. Keep train and test observations separate when preparing data. Both models use channel and security features that Windows and CSV inputs share. The metrics table reports per-model precision, recall, F1, false-positive rate, inference time, serialized size, and Python-traced peak allocation during inference. The traced allocation excludes some native-library memory.
 

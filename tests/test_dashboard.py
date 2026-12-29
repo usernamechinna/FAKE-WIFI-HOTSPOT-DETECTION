@@ -25,6 +25,9 @@ class DashboardTests(TestCase):
                          "Knowledge Graph", "ML Analytics", "Hardware Settings"):
                 app.sidebar.radio[0].set_value(page).run()
                 self.assertFalse(app.exception, page)
+            app.sidebar.radio[0].set_value("Dashboard").run()
+            self.assertTrue(app.warning)
+            self.assertEqual([item.value for item in app.metric], ["4", "2", "1", "1"])
             self.assertEqual(Storage(Path(directory)).history(), [])
 
     def test_live_scan_updates_history(self):
