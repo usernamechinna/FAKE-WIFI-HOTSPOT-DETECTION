@@ -1,0 +1,13 @@
+[server]
+address = "127.0.0.1"
+maxUploadSize = 5
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#2455CD"
+backgroundColor = "#F1F5FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#182337"

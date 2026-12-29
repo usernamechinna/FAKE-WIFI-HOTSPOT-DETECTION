@@ -1,0 +1,31 @@
+:root { font-family: system-ui, sans-serif; color: #182337; background: #f1f5fa; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #101827; color: white; }
+.bar, main { max-width: 1040px; margin: auto; padding-inline: 24px; }
+.bar, .section-head, .import { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bar { min-height: 66px; }
+.status, .pill { display: inline-block; border-radius: 20px; padding: 4px 12px; font-size: .82rem; font-weight: 650; }
+.status { background: #263750; color: #dbeafe; }
+main { padding-block: 42px; }
+h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.1rem); letter-spacing: -.05em; }
+h2 { font-size: 1.15rem; margin: 0; }
+p { color: #465872; margin: 7px 0 0; overflow-wrap: anywhere; }
+.intro { margin-bottom: 28px; }
+.panel { background: white; border: 1px solid #dce5ef; border-radius: 15px; }
+.import, .section-head, .metric { padding: 20px; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; margin: 14px 0; }
+.metric strong { display: block; margin-top: 6px; font-size: 1.2rem; }
+.metric span { color: #465872; font-size: .88rem; }
+button { font: inherit; font-weight: 650; background: #2455cd; color: white; border: 1px solid transparent; border-radius: 8px; padding: 10px 15px; cursor: pointer; }
+button:hover { background: #1c46ad; }
+button:disabled { opacity: .65; cursor: wait; }
+button.secondary { color: #244caa; background: #edf3ff; }
+:focus-visible { outline: 3px solid #3771ed; outline-offset: 3px; }
+.error { color: #a52037; flex-basis: 100%; }
+.table-wrap { overflow-x: auto; border-radius: 0 0 15px 15px; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 13px 20px; border-top: 1px solid #e5ecf4; max-width: 26rem; overflow-wrap: anywhere; }
+th { background: #f7f9fc; color: #465872; font-size: .86rem; }
+.pill { white-space: nowrap; background: #e5f5ed; color: #195d3f; }
+.review { background: #fff1d8; color: #774500; }
